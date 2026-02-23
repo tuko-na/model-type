@@ -127,7 +127,7 @@ class PublicDashboard extends Component
                     'manufacturer' => $first->manufacturer,
                     'category' => $first->category,
                     'sample_count' => $group->count(),
-                    'avg_price' => round($group->avg('price')),
+                    'avg_price' => round($group->median('price')),
                     'product_ids' => $group->pluck('id')->toArray(),
                 ];
             })
@@ -161,30 +161,18 @@ class PublicDashboard extends Component
         $incidentRate = $sampleCount > 0 ? round(($productsWithIncidents / $sampleCount) * 100, 1) : 0;
         $reliabilityScore = max(0, 100 - $incidentRate);
 
-        // 2. CPD計算（集合知ベース）
-        $totalCpd = 0;
-        $cpdCount = 0;
-        foreach ($sameModelProducts as $p) {
-            if ($p->purchase_date && $p->price) {
-                $days = max(1, Carbon::parse($p->purchase_date)->diffInDays(now()));
-                $totalCost = $p->price + $p->incidents->sum('cost');
-                $totalCpd += $totalCost / $days;
-                $cpdCount++;
-            }
-        }
-        $avgCpd = $cpdCount > 0 ? round($totalCpd / $cpdCount, 1) : 0;
+        // 2. CPD計算（集合知ベース・中央値）
+        $cpdValues = $sameModelProducts->filter(fn($p) => $p->purchase_date && $p->price)->map(function($p) {
+            $days = max(1, Carbon::parse($p->purchase_date)->diffInDays(now()));
+            return ($p->price + $p->incidents->sum('cost')) / $days;
+        });
+        $avgCpd = $cpdValues->count() > 0 ? round($cpdValues->median(), 1) : 0;
 
-        // 3. 平均使用期間
-        $totalLifespanYears = 0;
-        $lifespanCount = 0;
-        foreach ($sameModelProducts as $p) {
-            if ($p->purchase_date) {
-                $years = Carbon::parse($p->purchase_date)->diffInYears(now());
-                $totalLifespanYears += $years;
-                $lifespanCount++;
-            }
-        }
-        $avgLifespanYears = $lifespanCount > 0 ? round($totalLifespanYears / $lifespanCount, 1) : 0;
+        // 3. 使用期間（中央値）
+        $lifespanValues = $sameModelProducts->filter(fn($p) => $p->purchase_date)->map(function($p) {
+            return Carbon::parse($p->purchase_date)->diffInYears(now());
+        });
+        $avgLifespanYears = $lifespanValues->count() > 0 ? round($lifespanValues->median(), 1) : 0;
 
         // 4. インシデント種別分布
         $allIncidents = $sameModelProducts->flatMap(fn($p) => $p->incidents);
@@ -276,7 +264,7 @@ class PublicDashboard extends Component
                     'type' => $type,
                     'label' => Incident::INCIDENT_TYPES[$type] ?? $type,
                     'count' => $group->count(),
-                    'avg_cost' => round($group->avg('cost')),
+                    'avg_cost' => round($group->median('cost')),
                 ];
             })
             ->sortByDesc('count')
@@ -286,7 +274,7 @@ class PublicDashboard extends Component
 
         // 8. 価格情報
         $prices = $sameModelProducts->pluck('price')->filter();
-        $avgPrice = $prices->count() > 0 ? round($prices->avg()) : 0;
+        $avgPrice = $prices->count() > 0 ? round($prices->median()) : 0;
         $minPrice = $prices->count() > 0 ? $prices->min() : 0;
         $maxPrice = $prices->count() > 0 ? $prices->max() : 0;
 
@@ -306,7 +294,7 @@ class PublicDashboard extends Component
 
         // 10. 平均修理費用
         $repairIncidents = $allIncidents->filter(fn($i) => $i->cost > 0);
-        $avgRepairCost = $repairIncidents->count() > 0 ? round($repairIncidents->avg('cost')) : 0;
+        $avgRepairCost = $repairIncidents->count() > 0 ? round($repairIncidents->median('cost')) : 0;
 
         // カテゴリ平均寿命（genre_nameまたはcategoryで判定）
         $categoryKey = $product->genre_name ?? $product->category ?? '';
@@ -410,7 +398,7 @@ class PublicDashboard extends Component
                     $allCpd[] = $totalCost / $days;
                 }
             });
-        $globalAvgCpd = count($allCpd) > 0 ? round(array_sum($allCpd) / count($allCpd), 1) : 0;
+        $globalAvgCpd = count($allCpd) > 0 ? round(collect($allCpd)->median(), 1) : 0;
 
         // 全体の平均使用年数
         $lifespanYears = [];
@@ -421,11 +409,11 @@ class PublicDashboard extends Component
                     $lifespanYears[] = Carbon::parse($p->purchase_date)->diffInYears(now());
                 }
             });
-        $globalAvgLifespanYears = count($lifespanYears) > 0 ? round(array_sum($lifespanYears) / count($lifespanYears), 1) : 0;
+        $globalAvgLifespanYears = count($lifespanYears) > 0 ? round(collect($lifespanYears)->median(), 1) : 0;
 
         // 全体の平均修理費用
-        $globalAvgRepairCost = Incident::where('cost', '>', 0)->avg('cost');
-        $globalAvgRepairCost = $globalAvgRepairCost ? round($globalAvgRepairCost) : 0;
+        $repairCosts = Incident::where('cost', '>', 0)->pluck('cost');
+        $globalAvgRepairCost = $repairCosts->count() > 0 ? round($repairCosts->median()) : 0;
 
         // 全体の故障率
         $productsWithIncidents = Product::has('incidents')->count();
@@ -465,26 +453,20 @@ class PublicDashboard extends Component
             $incidentRate = $sampleCount > 0 ? round(($productsWithIncidents / $sampleCount) * 100, 1) : 0;
             $reliabilityScore = max(0, 100 - $incidentRate);
 
-            // CPD
-            $totalCpd = 0;
-            $cpdCount = 0;
-            foreach ($sameModelProducts as $p) {
-                if ($p->purchase_date && $p->price) {
-                    $days = max(1, Carbon::parse($p->purchase_date)->diffInDays(now()));
-                    $totalCost = $p->price + $p->incidents->sum('cost');
-                    $totalCpd += $totalCost / $days;
-                    $cpdCount++;
-                }
-            }
-            $avgCpd = $cpdCount > 0 ? round($totalCpd / $cpdCount, 1) : 0;
+            // CPD（中央値）
+            $cpdValues = $sameModelProducts->filter(fn($p) => $p->purchase_date && $p->price)->map(function($p) {
+                $days = max(1, Carbon::parse($p->purchase_date)->diffInDays(now()));
+                return ($p->price + $p->incidents->sum('cost')) / $days;
+            });
+            $avgCpd = $cpdValues->count() > 0 ? round($cpdValues->median(), 1) : 0;
 
             // 価格
             $prices = $sameModelProducts->pluck('price')->filter();
-            $avgPrice = $prices->count() > 0 ? round($prices->avg()) : 0;
+            $avgPrice = $prices->count() > 0 ? round($prices->median()) : 0;
 
             // 修理費用
             $repairIncidents = $allIncidents->filter(fn($i) => $i->cost > 0);
-            $avgRepairCost = $repairIncidents->count() > 0 ? round($repairIncidents->avg('cost')) : 0;
+            $avgRepairCost = $repairIncidents->count() > 0 ? round($repairIncidents->median('cost')) : 0;
 
             $result[] = [
                 'id' => $product->id,

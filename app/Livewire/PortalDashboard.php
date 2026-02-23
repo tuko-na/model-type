@@ -72,18 +72,13 @@ class PortalDashboard extends Component
 
         $products = Product::where('group_id', $groupId)->get();
         
-        // Avg Lifespan
-        $totalLifespanDays = 0;
-        $count = 0;
-        foreach ($products as $p) {
-            if ($p->purchase_date) {
-                $start = Carbon::parse($p->purchase_date);
-                $end = ($p->status === 'disposed') ? $p->updated_at : now();
-                $totalLifespanDays += $start->diffInDays($end);
-                $count++;
-            }
-        }
-        $avgLifespan = $count > 0 ? round(($totalLifespanDays / $count) / 365, 1) : 0;
+        // Median Lifespan
+        $lifespanDays = $products->filter(fn($p) => $p->purchase_date)->map(function($p) {
+            $start = Carbon::parse($p->purchase_date);
+            $end = ($p->status === 'disposed') ? $p->updated_at : now();
+            return $start->diffInDays($end);
+        });
+        $avgLifespan = $lifespanDays->count() > 0 ? round($lifespanDays->median() / 365, 1) : 0;
 
         // Annual Maintenance Cost
         $annualCost = Incident::whereHas('product', fn($q) => $q->where('group_id', $groupId))
@@ -135,7 +130,7 @@ class PortalDashboard extends Component
             ->where('id', '!=', $product->id)
             ->get();
             
-        $avgPrice = $catProducts->count() > 0 ? $catProducts->avg('price') : ($product->price ?? 0);
+        $avgPrice = $catProducts->count() > 0 ? $catProducts->median('price') : ($product->price ?? 0);
         $avgCpd = round($avgPrice / $catAvgDays, 1);
 
         // Lifespan Percentage
