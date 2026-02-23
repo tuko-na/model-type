@@ -100,6 +100,14 @@ class CreateIncident extends Component
 
     public function selectProduct(Product $product)
     {
+        // 選択された製品がユーザーのグループに属するか検証
+        $user = Auth::user();
+        $userGroupIds = $user->groups()->pluck('groups.id')->toArray();
+
+        if (!in_array($product->group_id, $userGroupIds)) {
+            abort(403);
+        }
+
         $this->selectedProduct = $product;
         $this->search = $product->name;
         $this->products = [];

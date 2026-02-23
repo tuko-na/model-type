@@ -60,6 +60,8 @@ class ProductController extends Controller
      */
     public function show(Product $product)
     {
+        $this->authorize('view', $product);
+
         $product->load('incidents');
 
         $incidents = $product->incidents->map(function ($incident) {
@@ -83,6 +85,8 @@ class ProductController extends Controller
      */
     public function edit(Product $product)
     {
+        $this->authorize('update', $product);
+
         return view('products.edit', compact('product'));
     }
 
@@ -91,6 +95,8 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product)
     {
+        $this->authorize('update', $product);
+
         $validatedData = $request->validate([
             'model_number' => 'required|string|max:255',
             'name' => 'required|string|max:255',
@@ -125,6 +131,8 @@ class ProductController extends Controller
      */
     public function destroy(Product $product)
     {
+        $this->authorize('delete', $product);
+
         $product->delete();
 
         return redirect()->route('products.index')->with('success', '製品を削除しました。');

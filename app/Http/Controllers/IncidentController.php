@@ -6,6 +6,7 @@ use App\Models\Incident;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class IncidentController extends Controller
@@ -99,6 +100,8 @@ class IncidentController extends Controller
      */
     public function create(Product $product)
     {
+        Gate::authorize('create', [Incident::class, $product]);
+
         return view('incidents.create', [
             'product' => $product,
             'incident_types' => Incident::INCIDENT_TYPES,
@@ -112,6 +115,8 @@ class IncidentController extends Controller
      */
     public function store(Request $request, Product $product)
     {
+        Gate::authorize('create', [Incident::class, $product]);
+
         $validatedData = $request->validate([
             'title' => 'required|string|max:255',
             'occurred_at' => 'required|date',
@@ -161,6 +166,8 @@ class IncidentController extends Controller
      */
     public function edit(Product $product, Incident $incident)
     {
+        $this->authorize('update', $incident);
+
         return view('incidents.edit', [
             'product' => $product,
             'incident' => $incident,
@@ -175,6 +182,8 @@ class IncidentController extends Controller
      */
     public function update(Request $request, Product $product, Incident $incident)
     {
+        $this->authorize('update', $incident);
+
         $validatedData = $request->validate([
             'title' => 'required|string|max:255',
             'occurred_at' => 'required|date',
@@ -207,6 +216,8 @@ class IncidentController extends Controller
      */
     public function destroy(Product $product, Incident $incident)
     {
+        $this->authorize('delete', $incident);
+
         $incident->delete();
 
         return redirect()->route('products.show', $product)->with('success', 'インシデントを削除しました。');
