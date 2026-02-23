@@ -109,14 +109,24 @@ class PublicDashboard extends Component
             return collect();
         }
 
-        return Product::where(function($q) {
+        // まずmodel_numberでグルーピングして、各グループの正確な件数を取得
+        $matchingModelNumbers = Product::where(function($q) {
                 $q->where('model_number', 'like', '%' . $this->search . '%')
                   ->orWhere('name', 'like', '%' . $this->search . '%')
                   ->orWhere('manufacturer', 'like', '%' . $this->search . '%');
             })
             ->when($this->selectedCategory, fn($q) => $q->where('category', $this->selectedCategory))
-            ->select('id', 'name', 'model_number', 'manufacturer', 'category', 'price')
+            ->select('model_number')
+            ->distinct()
             ->take(20)
+            ->pluck('model_number');
+
+        if ($matchingModelNumbers->isEmpty()) {
+            return collect();
+        }
+
+        return Product::whereIn('model_number', $matchingModelNumbers)
+            ->select('id', 'name', 'model_number', 'manufacturer', 'category', 'price')
             ->get()
             ->groupBy('model_number')
             ->map(function ($group) {
