@@ -118,13 +118,12 @@ class PortalDashboard extends Component
         $cpd = round($totalCost / $daysOwned, 1);
 
         // Genre/Category Avg CPD
-        $genreKey = $product->genre_name ?? $product->category ?? '';
+        $genreKey = $product->genre_name ?? '';
         $catAvgLife = $this->categoryLifespans[$genreKey] ?? 5;
         $catAvgDays = $catAvgLife * 365;
         
         $catProducts = Product::where(function($q) use ($genreKey) {
-                $q->where('genre_name', $genreKey)
-                  ->orWhere('category', $genreKey);
+                $q->where('genre_name', $genreKey);
             })
             ->where('group_id', $this->getGroupId())
             ->where('id', '!=', $product->id)

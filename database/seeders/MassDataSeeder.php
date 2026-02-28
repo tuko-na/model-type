@@ -82,7 +82,7 @@ class MassDataSeeder extends Seeder
                     'model_number' => $template['model_number'],
                     'name' => $template['name'],
                     'manufacturer' => $template['manufacturer'],
-                    'category' => $template['category'],
+                    'genre_name' => $template['category'],
                     'purchase_date' => $purchaseDate,
                     'purchase_condition' => collect(['new', 'used', 'refurbished'])->random(),
                     'status' => collect(['active', 'inactive', 'disposed'])->random(),

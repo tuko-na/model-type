@@ -63,7 +63,7 @@
                                                     </div>
                                                     <div>
                                                         <div class="font-semibold text-gray-900">{{ $product->name }}</div>
-                                                        <div class="text-sm text-gray-500">{{ $product->model_number }} @if($product->category)<span class="ml-2 px-2 py-0.5 text-xs bg-gray-200 rounded-full">{{ $product->category }}</span>@endif</div>
+                                                        <div class="text-sm text-gray-500">{{ $product->model_number }} @if($product->genre_name)<span class="ml-2 px-2 py-0.5 text-xs bg-gray-200 rounded-full">{{ $product->genre_name }}</span>@endif</div>
                                                     </div>
                                                 </div>
                                             </li>

@@ -115,7 +115,7 @@ class PublicDashboard extends Component
                   ->orWhere('name', 'like', '%' . $this->search . '%')
                   ->orWhere('manufacturer', 'like', '%' . $this->search . '%');
             })
-            ->when($this->selectedCategory, fn($q) => $q->where('category', $this->selectedCategory))
+            ->when($this->selectedCategory, fn($q) => $q->where('genre_name', $this->selectedCategory))
             ->select('model_number')
             ->distinct()
             ->take(20)
@@ -126,7 +126,7 @@ class PublicDashboard extends Component
         }
 
         return Product::whereIn('model_number', $matchingModelNumbers)
-            ->select('id', 'name', 'model_number', 'manufacturer', 'category', 'price')
+            ->select('id', 'name', 'model_number', 'manufacturer', 'genre_name', 'price')
             ->get()
             ->groupBy('model_number')
             ->map(function ($group) {
@@ -135,7 +135,7 @@ class PublicDashboard extends Component
                     'model_number' => $first->model_number,
                     'name' => $first->name,
                     'manufacturer' => $first->manufacturer,
-                    'category' => $first->category,
+                    'category' => $first->genre_name,
                     'sample_count' => $group->count(),
                     'avg_price' => round($group->median('price')),
                     'product_ids' => $group->pluck('id')->toArray(),
@@ -306,8 +306,8 @@ class PublicDashboard extends Component
         $repairIncidents = $allIncidents->filter(fn($i) => $i->cost > 0);
         $avgRepairCost = $repairIncidents->count() > 0 ? round($repairIncidents->median('cost')) : 0;
 
-        // カテゴリ平均寿命（genre_nameまたはcategoryで判定）
-        $categoryKey = $product->genre_name ?? $product->category ?? '';
+        // カテゴリ平均寿命
+        $categoryKey = $product->genre_name ?? '';
         $categoryLifeYears = $this->categoryLifespans[$categoryKey] ?? 5;
 
         // ライフサイクルコスト予測
@@ -334,8 +334,8 @@ class PublicDashboard extends Component
                 'name' => $product->name,
                 'model_number' => $product->model_number,
                 'manufacturer' => $product->manufacturer,
-                'category' => $product->genre_name ?? $product->category ?? '',
-                'category_label' => $product->genre_name ?? $this->categoryLabels[$product->category ?? ''] ?? $product->category ?? '',
+                'category' => $product->genre_name ?? '',
+                'category_label' => $this->categoryLabels[$product->genre_name ?? ''] ?? $product->genre_name ?? '',
                 'rakuten_url' => $product->rakuten_url ?? null,
             ],
             'sample_count' => $sampleCount,
@@ -385,12 +385,12 @@ class PublicDashboard extends Component
         $totalIncidents = Incident::count();
         
         // カテゴリ別統計
-        $categoryStats = Product::select('category', DB::raw('count(*) as count'))
-            ->groupBy('category')
+        $categoryStats = Product::select('genre_name', DB::raw('count(*) as count'))
+            ->groupBy('genre_name')
             ->get()
             ->mapWithKeys(function ($item) {
-                return [$item->category => [
-                    'label' => $this->categoryLabels[$item->category] ?? $item->category,
+                return [$item->genre_name => [
+                    'label' => $this->categoryLabels[$item->genre_name] ?? $item->genre_name,
                     'count' => $item->count,
                 ]];
             })
@@ -483,7 +483,7 @@ class PublicDashboard extends Component
                 'name' => $product->name,
                 'model_number' => $product->model_number,
                 'manufacturer' => $product->manufacturer,
-                'category' => $this->categoryLabels[$product->category] ?? $product->category,
+                'category' => $this->categoryLabels[$product->genre_name] ?? $product->genre_name,
                 'sample_count' => $sampleCount,
                 'reliability_score' => $reliabilityScore,
                 'incident_rate' => $incidentRate,
