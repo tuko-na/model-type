@@ -8,9 +8,6 @@
 | :--- | :--- | :--- |
 | **推奨ユーザー** | `test@example.com` | `password` |
 
-<!-- 画像を追加する場合は docs/images/ に配置し、以下のように参照してください -->
-<!-- ![ダッシュボード](docs/images/dashboard.png) -->
-
 ---
 
 ## Background
